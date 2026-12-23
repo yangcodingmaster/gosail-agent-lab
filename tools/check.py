@@ -118,6 +118,23 @@ def test_exceptions():
     print(f"通过 {len(cases)} 项例外检查")
 
 
+def check_brief():
+    """核对讲解中复用的数字，防止改动样本后，业务说明里留下旧报价。"""
+    initial = quote(["E1", "E2"], 3000)
+    revised = quote(["E1", "E2"], 2400)
+    proposed = quote(["E1", "E4"], 2400)
+    confirmed = quote(["E1", "E4"], 2400, True)
+    price_drop = revised.price - proposed.price
+    common = [initial.price + initial.balance, revised.price + revised.balance,
+              revised.price, int(BASE["E3"][-1]), price_drop]
+    internal = [int(BASE["E1"][-1]), int(BASE["E2"][-1]), confirmed.price,
+                int(BASE["E4"][-2]), int(EVENTS["E4"][2]), proposed.gap, confirmed.gap]
+    for name, amounts in [("README.md", common), ("review/给负责人.md", common + internal)]:
+        data = (ROOT / name).read_text(encoding="utf-8").replace("**", "")
+        given = {int(x.replace(",", "")) for x in re.findall(r"([0-9][0-9,]*) 美元", data)}
+        require(given == set(amounts), f"{name} 金额与案例不符，请检查 {given ^ set(amounts)}")
+
+
 def check_files():
     # 检查给甲方的那一个文件，非模型回复的安全保证。
     for key, (name, market, form, reason, cost, price) in BASE.items():
@@ -146,8 +163,9 @@ def check_files():
             require(output.is_file() and ROOT in output.parents, f"链接失效 {link}")
             if anchor:
                 require(f"## {anchor}" in output.read_text(encoding="utf-8"), f"定位失效 {link}")
+    check_brief()
     require(review_table() in REPLAY.read_text(encoding="utf-8"), "复盘表有变化，请复算后同步")
-    print(f"通过 {len(BASE)} 组资源及回执、报价范围、甲方材料、链接和复盘数字检查")
+    print(f"通过 {len(BASE)} 组资源及回执、报价范围、甲方材料、链接、讲解金额和复盘数字检查")
 
 
 def main():
