@@ -129,10 +129,27 @@ def check_brief():
               revised.price, int(BASE["E3"][-1]), price_drop]
     internal = [int(BASE["E1"][-1]), int(BASE["E2"][-1]), confirmed.price,
                 int(BASE["E4"][-2]), int(EVENTS["E4"][2]), proposed.gap, confirmed.gap]
-    for name, amounts in [("README.md", common), ("review/给负责人.md", common + internal)]:
-        data = (ROOT / name).read_text(encoding="utf-8").replace("**", "")
-        given = {int(x.replace(",", "")) for x in re.findall(r"([0-9][0-9,]*) 美元", data)}
-        require(given == set(amounts), f"{name} 金额与案例不符，请检查 {given ^ set(amounts)}")
+
+    def check_usd(section, data, amounts):
+        given = {int(x.replace(",", "")) for x in re.findall(r"([0-9][0-9,]*) 美元", data.replace("**", ""))}
+        require(given == set(amounts), f"{section} 金额与案例不符，请检查 {given ^ set(amounts)}")
+
+    # README 的两个构想有独立的虚构预算，不能用开发工具的博主底表替它们核价。
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    video, _, after = readme.partition("## 十天前没接成的单")
+    japan, _, after = after.partition("## 博主一侧也可以参与")
+    service, _, after = after.partition("## 现在能检查什么")
+    demo, _, prompt = after.partition("## 把这个仓库交给你的 Agent")
+    cap, tier_prices, limit, v2_price = 5000, [4800, 4500, 2500], 2000, 1950
+    rows = re.findall(r"^\| ([ABC])[^|]+\|[^|]+\| ([0-9,]+) 美元", video, re.M)
+    require(rows == [(k, f"{p:,}") for k, p in zip("ABC", tier_prices)], "核对 VIDEO-01 三个组合的报价")
+    require(max(tier_prices) <= cap and v2_price <= limit < tier_prices[2], "核对 VIDEO-01 两版预算")
+    check_usd("视频产品", video, [cap, *tier_prices, limit, v2_price])
+    check_usd("日本创作者", japan, [800])
+    check_usd("提交示例", service, [limit])
+    check_usd("开发工具", demo, common)
+    check_usd("阅读提示", prompt, [cap])
+    check_usd("决策说明", (ROOT / "review/给负责人.md").read_text(encoding="utf-8"), common + internal)
 
 
 def check_files():
